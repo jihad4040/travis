@@ -177,6 +177,7 @@ exports.multerUpload = void 0;
 const multer_storage_cloudinary_1 = require("multer-storage-cloudinary");
 const cloudinary_config_1 = require("./cloudinary.config");
 const multer_1 = __importDefault(require("multer"));
+const MAX_UPLOAD_FILE_SIZE = Number(process.env.MAX_UPLOAD_FILE_SIZE) || 1 * 1024 * 1024 * 1024; // 1GB default
 const storage = new multer_storage_cloudinary_1.CloudinaryStorage({
     cloudinary: cloudinary_config_1.cloudinaryUpload,
     params: async (req, file) => {
@@ -240,7 +241,7 @@ const storage = new multer_storage_cloudinary_1.CloudinaryStorage({
 exports.multerUpload = (0, multer_1.default)({
     storage: storage,
     limits: {
-        fileSize: 100 * 1024 * 1024, // ✅ 100MB limit (SCORM files can be large)
+        fileSize: MAX_UPLOAD_FILE_SIZE,
     },
     fileFilter: (req, file, cb) => {
         // ✅ Allowed MIME types
