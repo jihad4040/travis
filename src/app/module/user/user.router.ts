@@ -6,13 +6,18 @@ import { IRole } from "./user.interface";
 import passport from "passport";
 import jwt from "jsonwebtoken";
 import { envVers } from "../../config/env";
+import { generateJwt } from "../../utils/generateJwt";
 
 const UserRouter = Router();
 
 
-UserRouter.get("/microsoft",
-  passport.authenticate("microsoft")
-);
+UserRouter.get("/microsoft", (req, res, next) => {
+  const { frontendUrl } = req.query;
+  const state = frontendUrl
+    ? Buffer.from(frontendUrl as string).toString("base64")
+    : undefined;
+  passport.authenticate("microsoft", { state })(req, res, next);
+});
 
 interface AuthenticatedUser {
   _id: string;
@@ -31,7 +36,7 @@ UserRouter.get(
     next();
   },
   passport.authenticate("microsoft", { session: false }),
-  (req: Request, res: Response) => {
+  async (req: Request, res: Response) => {
     const user = req.user as AuthenticatedUser | undefined;
 
     if (!user) {
@@ -41,25 +46,25 @@ UserRouter.get(
       });
     }
 
-    const token = jwt.sign(
-      { userId: user._id, role: user.role, email: user.email },
-      envVers.ACCESS_SECRATE,
-      { expiresIn: "30d" }
-    );
+    const tokens = await generateJwt(user as any);
 
-    // res.status(200).send({
-    //   success: true,
-    //   message: "Login success",
-    //   token
-    // });
-    // Redirect back to your React frontend with the token
+    // Decode the frontendUrl from state query parameter if present
+    const state = req.query.state as string | undefined;
     let frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-    const host = req.headers.host || "";
-    if ((host.includes("localhost") || host.includes("127.0.0.1")) && frontendUrl.includes("learning.awcompaniesinc.com")) {
-      frontendUrl = "http://localhost:5173";
+    if (state) {
+      try {
+        frontendUrl = Buffer.from(state, "base64").toString("utf-8");
+      } catch (err) {
+        console.error("Failed to decode state:", err);
+      }
+    } else {
+      const host = req.headers.host || "";
+      if ((host.includes("localhost") || host.includes("127.0.0.1")) && frontendUrl.includes("learning.awcompaniesinc.com")) {
+        frontendUrl = "http://localhost:5173";
+      }
     }
 
-    res.redirect(`${frontendUrl}/oauth-success?token=${token}`);
+    res.redirect(`${frontendUrl}/oauth-success?token=${tokens.accessToken}&refreshToken=${tokens.refreshToken}`);
   }
 );
 
