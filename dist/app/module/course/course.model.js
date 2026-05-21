@@ -38,6 +38,7 @@ const mongoose_1 = __importStar(require("mongoose"));
 const course_interface_1 = require("./course.interface");
 const LessonSchema = new mongoose_1.Schema({
     lessonName: { type: String, required: true, trim: true },
+    unzeepFile: [],
     contentUrl: { type: String, trim: true },
     article: { type: String, trim: true },
     duration: { type: Number, default: 0 },

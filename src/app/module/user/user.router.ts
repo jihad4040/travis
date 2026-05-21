@@ -56,7 +56,7 @@ UserRouter.get(
     let frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
     const host = req.headers.host || "";
     if ((host.includes("localhost") || host.includes("127.0.0.1")) && frontendUrl.includes("learning.awcompaniesinc.com")) {
-      frontendUrl = "http://localhost:5173";
+      frontendUrl = "https://learning.awcompaniesinc.com"; // Override to local frontend for development
     }
 
     res.redirect(`${frontendUrl}/oauth-success?token=${token}`);

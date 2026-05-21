@@ -10,6 +10,7 @@ const sendResponse_1 = require("../../utils/sendResponse");
 const course_model_1 = require("../course/course.model");
 const courseLesson_interface_1 = require("./courseLesson.interface");
 const mongoose_1 = require("mongoose");
+const scormUnzip_1 = require("../../utils/scormUnzip");
 const createLesson = (0, catchAsync_1.default)(async (req, res) => {
     const files = req.files;
     if (!req.body.data) {
@@ -40,9 +41,16 @@ const createLesson = (0, catchAsync_1.default)(async (req, res) => {
     if (!detectedType) {
         throw new AppError_1.default(400, "No valid content file uploaded.");
     }
+    let unzeepFile = [];
+    const file = files?.[detectedType]?.[0];
+    const isZip = file?.originalname.toLowerCase().endsWith(".zip") || detectedType === "scorm";
+    if (isZip) {
+        unzeepFile = await (0, scormUnzip_1.processScormZip)(contentUrl);
+    }
     const newLesson = {
         lessonName,
         contentUrl,
+        unzeepFile,
         article,
         duration,
         isCompleted: false,
@@ -156,15 +164,24 @@ const updateLessonContentVideo = async (req, res) => {
         }
         // ✅ multer-storage-cloudinary auto upload করেছে
         const contentUrl = file.path; // 👈 Cloudinary URL
+        let unzeepFile = [];
+        const fileExtension = file.originalname.split(".").pop()?.toLowerCase();
+        if (fileExtension === "zip") {
+            unzeepFile = await (0, scormUnzip_1.processScormZip)(contentUrl);
+        }
+        const updateQuery = {
+            $set: {
+                "modules.$[m].lessons.$[l].contentUrl": contentUrl,
+            },
+        };
+        if (unzeepFile.length > 0) {
+            updateQuery.$set["modules.$[m].lessons.$[l].unzeepFile"] = unzeepFile;
+        }
         const updatedCourse = await course_model_1.Course.findOneAndUpdate({
             _id: courseId,
             "modules._id": moduleId,
             "modules.lessons._id": lessonId,
-        }, {
-            $set: {
-                "modules.$[m].lessons.$[l].contentUrl": contentUrl,
-            },
-        }, {
+        }, updateQuery, {
             arrayFilters: [{ "m._id": moduleId }, { "l._id": lessonId }],
             new: true,
         });
