@@ -60,7 +60,7 @@ UserRouter.get(
     } else {
       const host = req.headers.host || "";
       if ((host.includes("localhost") || host.includes("127.0.0.1")) && frontendUrl.includes("learning.awcompaniesinc.com")) {
-        frontendUrl = "http://localhost:5173";
+        frontendUrl = "https://learning.awcompaniesinc.com";
       }
     }
 
