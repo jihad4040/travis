@@ -1,5 +1,4 @@
 node_modules
-dist
 temp_auto_push.bat
 .gitignore
 config.bat
@@ -7,3 +6,5 @@ temp_interactive_push.bat
 .env
 .DS_Store
 branch_structure.json
+uploads
+dist

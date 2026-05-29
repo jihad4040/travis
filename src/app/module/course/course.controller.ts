@@ -27,8 +27,8 @@ const createCourse = catchAsync(async (req, res, next: NextFunction) => {
 
     const payload = {
         ...bodyData,
-        thumbnail: files?.thumbnail?.[0]?.path || "",
-        instructorProfile: files?.instructorProfile?.[0]?.path || "",
+        thumbnail: files?.thumbnail?.[0]?.path || bodyData.thumbnail || "",
+        instructorProfile: files?.instructorProfile?.[0]?.path || bodyData.instructorProfile || "",
     };
 
     const result = await courseServices.createCourse(payload);
