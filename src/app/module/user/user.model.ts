@@ -1,5 +1,5 @@
 import { model, Schema } from "mongoose";
-import { IEarnedBadge, IRole, IUser } from "./user.interface";
+import { EmployeeStatus, IEarnedBadge, IRole, IUser } from "./user.interface";
 
 
 const EarnedBadgeSchema = new Schema<IEarnedBadge>({
@@ -55,6 +55,11 @@ const userSchema = new Schema<IUser>(
             enum: IRole,
             default: IRole.USER,
         },
+        employeeStatus: {
+            type: String,
+            enum: EmployeeStatus,
+            default: EmployeeStatus.VIEWER,
+        },
         earnedBadges: {
             type: [EarnedBadgeSchema],
             default: []
@@ -66,7 +71,8 @@ const userSchema = new Schema<IUser>(
         enrollCourse: [
             {
                 courseId: {
-                    type: String
+                    type: Schema.Types.ObjectId,
+                    ref: "Course"
                 },
                 date: {
                     type: Date,

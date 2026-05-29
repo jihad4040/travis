@@ -50,13 +50,18 @@ process.on("SIGINT", () => {
 process.on("uncaughtException", (error: any) => {
   console.error("Uncaught Exception:", error);
 
+  const cloudinaryError = error?.error || error;
+
   // Check if this is a Cloudinary upload error (e.g. file size too large or upload failures)
   const isCloudinaryError =
-    error &&
-    (error.http_code === 400 ||
-      error.http_code === 404 ||
-      (error.message && error.message.includes("cloudinary")) ||
-      (error.message && error.message.includes("File size too large"))
+    cloudinaryError &&
+    (cloudinaryError.http_code === 400 ||
+      cloudinaryError.http_code === 404 ||
+      cloudinaryError.http_code === 499 ||
+      cloudinaryError.name === "TimeoutError" ||
+      (cloudinaryError.message && cloudinaryError.message.includes("cloudinary")) ||
+      (cloudinaryError.message && cloudinaryError.message.includes("File size too large")) ||
+      (cloudinaryError.message && cloudinaryError.message.includes("Request Timeout"))
     );
 
   if (isCloudinaryError) {
@@ -77,13 +82,18 @@ process.on("uncaughtException", (error: any) => {
 process.on("unhandledRejection", (reason: any, promise) => {
   console.error("Unhandled Rejection at:", promise, "reason:", reason);
 
+  const cloudinaryError = reason?.error || reason;
+
   // Check if this is a Cloudinary upload error (e.g. file size too large or upload failures)
   const isCloudinaryError =
-    reason &&
-    (reason.http_code === 400 ||
-      reason.http_code === 404 ||
-      (reason.message && reason.message.includes("cloudinary")) ||
-      (reason.message && reason.message.includes("File size too large"))
+    cloudinaryError &&
+    (cloudinaryError.http_code === 400 ||
+      cloudinaryError.http_code === 404 ||
+      cloudinaryError.http_code === 499 ||
+      cloudinaryError.name === "TimeoutError" ||
+      (cloudinaryError.message && cloudinaryError.message.includes("cloudinary")) ||
+      (cloudinaryError.message && cloudinaryError.message.includes("File size too large")) ||
+      (cloudinaryError.message && cloudinaryError.message.includes("Request Timeout"))
     );
 
   if (isCloudinaryError) {
@@ -100,4 +110,3 @@ process.on("unhandledRejection", (reason: any, promise) => {
     process.exit(0);
   }
 });
-

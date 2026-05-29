@@ -1,13 +1,12 @@
 import { Router } from "express";
 import { LessionController } from "./courseLesson.controller";
 import { multerUpload } from "../../config/multer.config";
-import { checkAuths } from "../../middleware/protect";
-import { IRole } from "../user/user.interface";
+import { checkAdminOrMentor, checkAuths } from "../../middleware/protect";
 
 const LessionRouter = Router();
 
 
-LessionRouter.post("/create", checkAuths(IRole.ADMIN), multerUpload.fields([
+LessionRouter.post("/create", checkAdminOrMentor, multerUpload.fields([
     { name: 'scorm', maxCount: 1 },  // SCORM .zip ফাইলের জন্য
     { name: 'video', maxCount: 1 },  // ভিডিও ফাইলের জন্য
     { name: 'audio', maxCount: 1 },  // অডিও ফাইলের জন্য
@@ -18,10 +17,10 @@ LessionRouter.post("/create", checkAuths(IRole.ADMIN), multerUpload.fields([
 
 
 
-LessionRouter.patch("/update/lession/info", checkAuths(IRole.ADMIN), checkAuths(), LessionController.updateLessonContent);
-LessionRouter.patch("/delete/lession", checkAuths(IRole.ADMIN), checkAuths(), LessionController.deleteLesson);
+LessionRouter.patch("/update/lession/info", checkAdminOrMentor, LessionController.updateLessonContent);
+LessionRouter.patch("/delete/lession", checkAdminOrMentor, LessionController.deleteLesson);
 
-LessionRouter.patch("/:courseId/:moduleId/:lessonId/content", checkAuths(), multerUpload.fields([
+LessionRouter.patch("/:courseId/:moduleId/:lessonId/content", checkAdminOrMentor, multerUpload.fields([
     { name: 'scorm', maxCount: 1 },  // SCORM .zip ফাইলের জন্য
     { name: 'video', maxCount: 1 },  // ভিডিও ফাইলের জন্য
     { name: 'audio', maxCount: 1 },  // অডিও ফাইলের জন্য

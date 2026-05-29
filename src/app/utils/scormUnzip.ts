@@ -1,95 +1,119 @@
+/**
+ * processScormZip — extracts a SCORM/ZIP package and stores each file using
+ * the active storage provider.
+ *
+ * `source` can be:
+ *   - An absolute/relative disk path  → file is read directly (fast, local)
+ *   - A URL (http/https)              → file is downloaded first (backward
+ *                                       compatible with legacy Cloudinary data)
+ */
+
+import fs from "fs";
+import path from "path";
 import axios from "axios";
 import AdmZip from "adm-zip";
-import { cloudinaryUpload } from "../config/cloudinary.config";
+import { storageProvider } from "../storage/index";
+import type { StorageCategory } from "../storage/storage.interface";
+import { Readable } from "stream";
 
-export const processScormZip = async (zipUrl: string) => {
-  try {
-    // 1. Download the ZIP file from Cloudinary
-    const response = await axios.get(zipUrl, { responseType: "arraybuffer" });
-    const zip = new AdmZip(Buffer.from(response.data));
-    const zipEntries = zip.getEntries();
+// ── helpers ───────────────────────────────────────────────────────────────────
 
-    const uploadPromises = zipEntries
-      .filter((entry) => {
-        if (entry.isDirectory) return false;
+const VIDEO_EXTS = new Set(["mp4","webm","ogg","mov","flv","avi","mkv","mpeg"]);
+const AUDIO_EXTS = new Set(["mp3","wav","ogg","m4a","aac","wma"]);
+const IMAGE_EXTS = new Set(["jpg","jpeg","png","gif","webp","svg","ico"]);
 
-        const entryName = entry.entryName;
-        // Ignore OS-specific/hidden metadata and system files
-        if (
-          entryName.includes("__MACOSX") ||
-          entryName.includes(".DS_Store") ||
-          entryName.endsWith("Thumbs.db") ||
-          entryName.endsWith("desktop.ini") ||
-          entryName.split(/[/\\]/).some((part) => part.startsWith("."))
-        ) {
-          return false;
-        }
+const IGNORED = ["__MACOSX", ".DS_Store", "Thumbs.db", "desktop.ini"];
 
-        return true;
-      })
-      .map(async (entry) => {
-        const buffer = entry.getData();
-        // Support both POSIX (/) and Windows (\) path separators
-        const parts = entry.entryName.split(/[/\\]/);
-        const fileName = parts.pop() || entry.entryName;
-        const fileExtension = fileName.split(".").pop()?.toLowerCase() || "";
+const getExt = (filename: string) =>
+  (filename.split(".").pop() ?? "").toLowerCase();
 
-        let type = "other";
-        let resourceType: "image" | "video" | "raw" = "raw";
+const isIgnored = (entryName: string) =>
+  IGNORED.some((p) => entryName.includes(p)) ||
+  entryName.split(/[\/\\]/).some((part) => part.startsWith("."));
 
-        if (["mp4", "webm", "ogg", "mov", "flv", "avi"].includes(fileExtension)) {
-          type = "video";
-          resourceType = "video";
-        } else if (["mp3", "wav", "mpeg", "m4a", "aac", "wma"].includes(fileExtension)) {
-          type = "audio";
-          resourceType = "video"; // Cloudinary uses "video" for audio uploads
-        } else if (["jpg", "jpeg", "png", "gif", "webp", "svg", "ico"].includes(fileExtension)) {
-          type = "image";
-          resourceType = "image";
-        } else if (fileExtension === "pdf") {
-          type = "pdf";
-          resourceType = "raw";
-        } else if (["html", "htm"].includes(fileExtension)) {
-          type = "html";
-          resourceType = "raw";
-        } else if (["txt", "md"].includes(fileExtension)) {
-          type = "text";
-          resourceType = "raw";
-        } else {
-          resourceType = "raw";
-        }
+const detectCategory = (ext: string): { category: StorageCategory; mime: string } => {
+  if (VIDEO_EXTS.has(ext)) return { category: "videos",    mime: "video/mp4" };
+  if (AUDIO_EXTS.has(ext)) return { category: "audio",     mime: "audio/mpeg" };
+  if (IMAGE_EXTS.has(ext)) return { category: "images",    mime: "image/png" };
+  if (ext === "pdf")        return { category: "documents", mime: "application/pdf" };
+  if (ext === "html" || ext === "htm") return { category: "documents", mime: "text/html" };
+  return { category: "documents", mime: "application/octet-stream" };
+};
 
-        // 2. Upload to Cloudinary with the correct, explicit resource_type
-        const uploadToCloudinary = (fileBuffer: Buffer, name: string, resType: "image" | "video" | "raw"): Promise<any> => {
-          return new Promise((resolve, reject) => {
-            const uploadStream = cloudinaryUpload.uploader.upload_stream(
-              {
-                resource_type: resType,
-                folder: "assets/scorm_unzipped",
-                public_id: `${Date.now()}-${name.replace(/[^a-z0-9.]/gi, "_")}`,
-                // request Cloudinary to perform heavy video processing asynchronously
-                ...(resType === "video" ? { eager_async: true } : {}),
-              },
-              (error, result) => {
-                if (error) reject(error);
-                else resolve(result);
-              }
-            );
-            uploadStream.end(fileBuffer);
-          });
-        };
+const labelType = (ext: string): string => {
+  if (VIDEO_EXTS.has(ext)) return "video";
+  if (AUDIO_EXTS.has(ext)) return "audio";
+  if (IMAGE_EXTS.has(ext)) return "image";
+  if (ext === "pdf")        return "pdf";
+  if (ext === "html" || ext === "htm") return "html";
+  return "other";
+};
 
-        const result = await uploadToCloudinary(buffer, fileName, resourceType);
-        return {
-          type,
-          contentUrl: result.secure_url,
-        };
-      });
+/** Fetch a ZIP from a URL into a Buffer. */
+const fetchZip = async (url: string): Promise<Buffer> => {
+  const res = await axios.get<ArrayBuffer>(url, { responseType: "arraybuffer" });
+  return Buffer.from(res.data);
+};
 
-    const unzippedFiles = await Promise.all(uploadPromises);
-    return unzippedFiles;
-  } catch (error) {
-    console.error("Error processing SCORM ZIP:", error);
-    throw error;
+/** Read a ZIP from the local filesystem. */
+const readZipFromDisk = (filePath: string): Buffer =>
+  fs.readFileSync(path.resolve(filePath));
+
+// ── main export ───────────────────────────────────────────────────────────────
+
+export interface UnzippedFile {
+  type: string;
+  contentUrl: string;
+}
+
+/**
+ * Extract a ZIP archive and store every file via the active storage provider.
+ *
+ * @param source   Disk path OR http(s) URL of the ZIP file.
+ * @returns Array of { type, contentUrl } for every extracted file.
+ */
+export const processScormZip = async (source: string): Promise<UnzippedFile[]> => {
+  // 1. Load the ZIP buffer
+  let buffer: Buffer;
+  if (source.startsWith("http://") || source.startsWith("https://")) {
+    buffer = await fetchZip(source);
+  } else {
+    buffer = readZipFromDisk(source);
   }
+
+  // 2. Parse entries
+  const zip = new AdmZip(buffer);
+  const entries = zip.getEntries().filter((e) => {
+    if (e.isDirectory) return false;
+    if (isIgnored(e.entryName)) return false;
+    return true;
+  });
+
+  if (entries.length === 0) return [];
+
+  // 3. Upload each file (max 5 concurrent)
+  const CONCURRENCY = 5;
+  const results: UnzippedFile[] = [];
+
+  for (let i = 0; i < entries.length; i += CONCURRENCY) {
+    const batch = entries.slice(i, i + CONCURRENCY);
+    const batchResults = await Promise.all(
+      batch.map(async (entry) => {
+        const parts = entry.entryName.split(/[\/\\]/);
+        const filename = parts.at(-1) ?? entry.entryName;
+        const ext = getExt(filename);
+        const { category, mime } = detectCategory(ext);
+        const type = labelType(ext);
+
+        const fileBuffer = entry.getData();
+        const readable = Readable.from(fileBuffer);
+
+        const result = await storageProvider.save(readable, filename, mime, category);
+        return { type, contentUrl: result.url } satisfies UnzippedFile;
+      }),
+    );
+    results.push(...batchResults);
+  }
+
+  return results;
 };

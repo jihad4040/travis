@@ -1,15 +1,14 @@
 import { Router } from "express";
 import { multerUpload } from "../../config/multer.config";
 import { milestoneContainer } from "./courseMilestone.controller";
-import { checkAuths } from "../../middleware/protect";
-import { IRole } from "../user/user.interface";
+import { checkAdminOrMentor } from "../../middleware/protect";
 
 const CourseModuleRouter = Router();
 
 // Route for creating course with multiple file uploads (SCORM, video, audio, PDF, image)
 CourseModuleRouter.post(
   "/create",
-  checkAuths(IRole.ADMIN),
+  checkAdminOrMentor,
   multerUpload.fields([
     { name: "scorm", maxCount: 1 }, // SCORM .zip ফাইলের জন্য
     { name: "video", maxCount: 1 }, // ভিডিও ফাইলের জন্য
@@ -22,12 +21,12 @@ CourseModuleRouter.post(
 
 CourseModuleRouter.patch(
   "/update/moduleName",
-  checkAuths(IRole.ADMIN),
+  checkAdminOrMentor,
   milestoneContainer.updateModuleName,
 );
 CourseModuleRouter.delete(
   "/delete",
-  checkAuths(IRole.ADMIN),
+  checkAdminOrMentor,
   milestoneContainer.deleteModule,
 );
 

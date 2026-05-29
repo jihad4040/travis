@@ -4,14 +4,16 @@ export enum IPaymentStauts {
     FREE = "FREE",
     PAID = "PAID",
     CANCEL = "CANCEL",
-    UNPAID = "UNPAID"
+    UNPAID = "UNPAID",
+    PENDING = "PENDING"
 };
 
 
 export interface IEnroll {
-    userId: Types.ObjectId,
-    courseId: Types.ObjectId,
-    courseName : String
-    amount: Number,
-    paymentStatus: IPaymentStauts
-}
+    userId: Types.ObjectId;
+    courseId: Types.ObjectId;
+    courseName: string;
+    amount: number;
+    paymentStatus: IPaymentStauts;
+    stripeSessionId?: string;
+} 

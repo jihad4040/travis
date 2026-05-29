@@ -8,6 +8,7 @@ import { User } from "./user.model";
 import { createAccessTokenUseRefreshToken } from "../../utils/createAccessTokenUseRefreshToken";
 import { RecentActivity } from "../RecentActivity/recent.activity.model";
 import { sendEmail } from "../../config/sendEmail";
+import { EmployeeStatus } from "./user.interface";
 
 const SignUp = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
     const result = await UserServices.signUp(req.body);
@@ -306,7 +307,7 @@ const createEmployee = catchAsync(async (req: Request, res: Response, next: Next
             name: result.fullName,
             email: result.email,
             password: req.body.password,
-            loginUrl: "https://travisjerovetz-frontend.vercel.app"
+            loginUrl: process.env.FRONTEND_URL || "https://learning.awcompaniesinc.com"
         }
     });
 
@@ -320,6 +321,32 @@ const createEmployee = catchAsync(async (req: Request, res: Response, next: Next
 
 })
 
+const updateEmployeeStatus = catchAsync(async (req: Request, res: Response) => {
+    const { employeeId } = req.params;
+    const { employeeStatus } = req.body;
+
+    if (!employeeId) {
+        throw new AppError(400, "employeeId is required");
+    }
+
+    const result = await User.findByIdAndUpdate(
+        employeeId,
+        { $set: { employeeStatus: employeeStatus as EmployeeStatus } },
+        { new: true, runValidators: true }
+    );
+
+    if (!result) {
+        throw new AppError(404, "Employee not found");
+    }
+
+    sendResponse(res, {
+        success: true,
+        statusCode: 200,
+        message: "Employee status updated successfully",
+        data: result
+    })
+});
+
 export const UserController = {
     SignUp,
     SingIn,
@@ -330,5 +357,6 @@ export const UserController = {
     deleteUser,
     changePassword,
     getAllEmployee,
-    createEmployee
+    createEmployee,
+    updateEmployeeStatus
 }

@@ -72,6 +72,7 @@ UserRouter.get(
 UserRouter.post("/signIn", UserController.SingIn);
 UserRouter.post("/signUp", UserController.SignUp);
 UserRouter.post("/createEmployee", checkAuths(IRole.ADMIN), UserController.createEmployee);
+UserRouter.patch("/employee/:employeeId/status", checkAuths(IRole.ADMIN), UserController.updateEmployeeStatus);
 UserRouter.post("/refreshToken", UserController.getAccessTokenUseRefreshToken)
 UserRouter.get("/get/allUser", UserController.getAllUser);
 UserRouter.get("/getAllEmployee", checkAuths(IRole.ADMIN), UserController.getAllEmployee);

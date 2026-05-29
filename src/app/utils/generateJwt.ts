@@ -6,7 +6,8 @@ export const generateJwt = async (data: Partial<IUser>) => {
     const payload = {
         userId: data?._id,
         email: data.email,
-        role: data.role
+        role: data.role,
+        employeeStatus: data.employeeStatus,
     };
 
     const accessToken = jwt.sign(payload, envVers.ACCESS_SECRATE, { expiresIn: "30d" });

@@ -24,6 +24,7 @@ export interface IUser {
     avatarUrl?: string;
     dateOfBirth?: Date;
     role: string;
+    employeeStatus?: EmployeeStatus;
     provider?: string;
     earnedBadges: IEarnedBadge[];
     isActive: boolean;
@@ -39,4 +40,9 @@ export enum IRole {
     ADMIN = "ADMIN",
     USER = "USER",
     EMPLOYEE = "EMPLOYEE"
+}
+
+export enum EmployeeStatus {
+    VIEWER = "VIEWER",
+    MENTOR = "MENTOR"
 }

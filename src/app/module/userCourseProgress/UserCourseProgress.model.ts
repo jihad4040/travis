@@ -36,6 +36,8 @@ const UserCourseProgressSchema = new Schema(
   { timestamps: true }
 );
 
+UserCourseProgressSchema.index({ userId: 1, courseId: 1 }, { unique: true });
+
 export const UserCourseProgress = mongoose.model(
   "UserCourseProgress",
   UserCourseProgressSchema

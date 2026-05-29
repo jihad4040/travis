@@ -1,7 +1,7 @@
 import AppError from "../../utils/AppError";
 import { generateJwt } from "../../utils/generateJwt";
 import { QueryBuilder } from "../../utils/QueryBuilder";
-import { IRole, IUser } from "./user.interface";
+import { EmployeeStatus, IRole, IUser } from "./user.interface";
 import { User } from "./user.model";
 import bcrypt from "bcrypt";
 
@@ -64,6 +64,7 @@ const createEmployee = async (data: Partial<IUser>) => {
     provider: "CREADIENTIAL",
     phone: data.phone,
     role: IRole.EMPLOYEE,
+    employeeStatus: EmployeeStatus.VIEWER,
   });
 
   // remove password
@@ -152,10 +153,29 @@ const getAllEmployee = async (query: Record<string, string>) => {
   };
 };
 
+const updateEmployeeStatus = async (employeeId: string, employeeStatus: EmployeeStatus) => {
+  if (!Object.values(EmployeeStatus).includes(employeeStatus)) {
+    throw new AppError(400, "Invalid employee status");
+  }
+
+  const employee = await User.findOneAndUpdate(
+    { _id: employeeId, role: IRole.EMPLOYEE },
+    { $set: { employeeStatus } },
+    { new: true, runValidators: true },
+  ).select("-password");
+
+  if (!employee) {
+    throw new AppError(404, "Employee not found");
+  }
+
+  return employee;
+};
+
 export const UserServices = {
   signUp,
   signIn,
   getAllUser,
   getAllEmployee,
   createEmployee,
+  updateEmployeeStatus,
 };

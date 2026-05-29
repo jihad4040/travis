@@ -7,6 +7,8 @@ const enrollRouter = Router();
 
 
 enrollRouter.post("/create", checkAuths(), enrollController.enrollCourse);
+enrollRouter.get("/stripe/success", enrollController.stripeSuccess);
+enrollRouter.get("/stripe/cancel", enrollController.stripeCancel);
 
 
 
