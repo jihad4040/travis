@@ -10,5 +10,6 @@ export declare const UserController: {
     changePassword: (req: Request, res: Response, next: NextFunction) => void;
     getAllEmployee: (req: Request, res: Response, next: NextFunction) => void;
     createEmployee: (req: Request, res: Response, next: NextFunction) => void;
+    updateEmployeeStatus: (req: Request, res: Response, next: NextFunction) => void;
 };
 //# sourceMappingURL=user.controller.d.ts.map

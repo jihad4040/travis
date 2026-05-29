@@ -7,5 +7,6 @@ export declare const courseController: {
     getSingleCourse: (req: Request, res: Response, next: NextFunction) => void;
     deleteCourse: (req: Request, res: Response, next: NextFunction) => void;
     recomandationCourse: (req: Request, res: Response, next: NextFunction) => Promise<Response<any, Record<string, any>>>;
+    importCourseFromZip: (req: Request, res: Response, next: NextFunction) => void;
 };
 //# sourceMappingURL=course.controller.d.ts.map

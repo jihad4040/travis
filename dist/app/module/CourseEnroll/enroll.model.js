@@ -51,14 +51,21 @@ const enrollSchema = new mongoose_1.default.Schema({
         required: true
     },
     amount: {
-        type: Number
+        type: Number,
+        default: 0
     },
     paymentStatus: {
         type: String,
-        enum: ["FREE", "PAID", "CANCLE", "UNPAID"]
+        enum: ["FREE", "PAID", "CANCEL", "UNPAID", "PENDING"],
+        default: "UNPAID"
+    },
+    stripeSessionId: {
+        type: String,
+        index: true
     }
 }, {
     timestamps: true
 });
+enrollSchema.index({ userId: 1, courseId: 1 }, { unique: true });
 exports.Enroll = mongoose_1.default.model("enroll", enrollSchema);
 //# sourceMappingURL=enroll.model.js.map

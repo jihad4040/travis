@@ -145,7 +145,7 @@ export const importZipAsCourse = async (
   }
 
   // Group into modules by lesson type
-  const groups: Record<string, ImportedLesson[]> = {
+  const groups: { "Video Lessons": ImportedLesson[]; "Audio Lessons": ImportedLesson[]; "Documents": ImportedLesson[]; "Images": ImportedLesson[] } = {
     "Video Lessons": [],
     "Audio Lessons": [],
     "Documents":     [],

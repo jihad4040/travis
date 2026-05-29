@@ -67,5 +67,6 @@ const UserCourseProgressSchema = new mongoose_1.Schema({
         },
     ],
 }, { timestamps: true });
+UserCourseProgressSchema.index({ userId: 1, courseId: 1 }, { unique: true });
 exports.UserCourseProgress = mongoose_1.default.model("UserCourseProgress", UserCourseProgressSchema);
 //# sourceMappingURL=UserCourseProgress.model.js.map

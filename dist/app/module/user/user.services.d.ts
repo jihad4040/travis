@@ -1,4 +1,4 @@
-import { IUser } from "./user.interface";
+import { EmployeeStatus, IUser } from "./user.interface";
 export declare const UserServices: {
     signUp: (data: Partial<IUser>) => Promise<{
         _id: import("mongoose").Types.ObjectId;
@@ -9,6 +9,7 @@ export declare const UserServices: {
         avatarUrl?: string;
         dateOfBirth?: Date;
         role: string;
+        employeeStatus?: EmployeeStatus;
         provider?: string;
         earnedBadges: import("./user.interface").IEarnedBadge[];
         isActive: boolean;
@@ -36,6 +37,7 @@ export declare const UserServices: {
             avatarUrl?: string;
             dateOfBirth?: Date;
             role: string;
+            employeeStatus?: EmployeeStatus;
             provider?: string;
             earnedBadges: import("./user.interface").IEarnedBadge[];
             isActive: boolean;
@@ -82,6 +84,7 @@ export declare const UserServices: {
         avatarUrl?: string;
         dateOfBirth?: Date;
         role: string;
+        employeeStatus?: EmployeeStatus;
         provider?: string;
         earnedBadges: import("./user.interface").IEarnedBadge[];
         isActive: boolean;
@@ -90,6 +93,11 @@ export declare const UserServices: {
         createdAt?: Date;
         totalPoints: number;
         updatedAt?: Date;
+        __v: number;
+    }>;
+    updateEmployeeStatus: (employeeId: string, employeeStatus: EmployeeStatus) => Promise<import("mongoose").Document<unknown, {}, IUser, {}, {}> & IUser & Required<{
+        _id: import("mongoose").Types.ObjectId;
+    }> & {
         __v: number;
     }>;
 };

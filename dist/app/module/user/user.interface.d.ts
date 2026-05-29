@@ -20,6 +20,7 @@ export interface IUser {
     avatarUrl?: string;
     dateOfBirth?: Date;
     role: string;
+    employeeStatus?: EmployeeStatus;
     provider?: string;
     earnedBadges: IEarnedBadge[];
     isActive: boolean;
@@ -33,5 +34,9 @@ export declare enum IRole {
     ADMIN = "ADMIN",
     USER = "USER",
     EMPLOYEE = "EMPLOYEE"
+}
+export declare enum EmployeeStatus {
+    VIEWER = "VIEWER",
+    MENTOR = "MENTOR"
 }
 //# sourceMappingURL=user.interface.d.ts.map

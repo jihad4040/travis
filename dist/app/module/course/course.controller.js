@@ -14,6 +14,10 @@ const UserCourseProgress_model_1 = require("../userCourseProgress/UserCourseProg
 const mongoose_1 = require("mongoose");
 const recent_activity_model_1 = require("../RecentActivity/recent.activity.model");
 const scormUnzip_1 = require("../../utils/scormUnzip");
+const importZipCourse_1 = require("../../utils/importZipCourse");
+const enroll_model_1 = require("../CourseEnroll/enroll.model");
+const enroll_interface_1 = require("../CourseEnroll/enroll.interface");
+const UserCourseProgress_services_1 = require("../userCourseProgress/UserCourseProgress.services");
 const createCourse = (0, catchAsync_1.default)(async (req, res, next) => {
     const bodyData = req.body.data ? JSON.parse(req.body.data) : {};
     const files = req.files;
@@ -34,6 +38,34 @@ const createCourse = (0, catchAsync_1.default)(async (req, res, next) => {
         data: result,
     });
 });
+const completedEnrollmentStatuses = [enroll_interface_1.IPaymentStauts.FREE, enroll_interface_1.IPaymentStauts.PAID];
+const addEnrollmentStateToCourses = async (courses, userId) => {
+    if (!userId || !mongoose_1.Types.ObjectId.isValid(userId)) {
+        return courses;
+    }
+    const courseIds = courses.map((course) => course._id);
+    const enrollments = await enroll_model_1.Enroll.find({
+        userId,
+        courseId: { $in: courseIds },
+    }).lean();
+    const enrollmentMap = new Map(enrollments.map((enrollment) => [
+        enrollment.courseId.toString(),
+        enrollment,
+    ]));
+    return courses.map((course) => {
+        const courseObject = typeof course.toObject === "function" ? course.toObject() : course;
+        const enrollment = enrollmentMap.get(courseObject._id.toString());
+        const isEnrolled = enrollment
+            ? completedEnrollmentStatuses.includes(enrollment.paymentStatus)
+            : false;
+        return {
+            ...courseObject,
+            isEnrolled,
+            enrollmentStatus: enrollment?.paymentStatus || null,
+            enrollmentId: enrollment?._id || null,
+        };
+    });
+};
 const getCourseWithProgress = (0, catchAsync_1.default)(async (req, res, next) => {
     const { courseId } = req.params;
     const userId = req.authUser?.userId;
@@ -43,9 +75,18 @@ const getCourseWithProgress = (0, catchAsync_1.default)(async (req, res, next) =
     const course = await course_model_1.Course.findById(courseId);
     if (!course)
         throw new AppError_1.default(404, "Course not found");
-    const progress = await UserCourseProgress_model_1.UserCourseProgress.findOne({ userId, courseId });
-    if (!progress)
-        throw new AppError_1.default(404, "User progress not found");
+    const enrollment = await enroll_model_1.Enroll.findOne({
+        userId,
+        courseId,
+        paymentStatus: { $in: completedEnrollmentStatuses },
+    });
+    if (!enrollment) {
+        throw new AppError_1.default(403, "You are not enrolled in this course");
+    }
+    let progress = await UserCourseProgress_model_1.UserCourseProgress.findOne({ userId, courseId });
+    if (!progress) {
+        progress = await UserCourseProgress_services_1.UserCourseProgressServices.createProgressForUser(userId, courseId);
+    }
     // Make completed lesson IDs string array
     progress.modules.forEach(m => {
         m.completedLessons = m.completedLessons.map(l => l.toString());
@@ -135,6 +176,10 @@ const getAllCourse = (0, catchAsync_1.default)(async (req, res, next) => {
         .paginate();
     // 4. Execute query
     const courses = await coursesQuery.build();
+    const coursesWithEnrollmentState = await addEnrollmentStateToCourses(courses, req.authUser?.userId);
+    const visibleCourses = req.query.hideEnrolled === "true"
+        ? coursesWithEnrollmentState.filter((course) => !course.isEnrolled)
+        : coursesWithEnrollmentState;
     // 5. Get pagination/meta info based on filtered & searched query
     const meta = await queryBuilder.getMeta();
     // 6. Send response
@@ -142,7 +187,7 @@ const getAllCourse = (0, catchAsync_1.default)(async (req, res, next) => {
         success: true,
         statusCode: 200,
         message: "Courses fetched successfully",
-        data: courses,
+        data: visibleCourses,
         meta,
     });
 });
@@ -276,11 +321,12 @@ const updateCourseInformation = (0, catchAsync_1.default)(async (req, res, next)
 const getSingleCourse = (0, catchAsync_1.default)(async (req, res, next) => {
     const courseId = req.params.courseId;
     const result = await course_service_1.courseServices.getCourseBasicInfoById(courseId);
+    const [resultWithEnrollmentState] = await addEnrollmentStateToCourses(result ? [result] : [], req.authUser?.userId);
     (0, sendResponse_1.sendResponse)(res, {
         success: true,
         statusCode: 200,
         message: "Course Retrived successfully",
-        data: result
+        data: resultWithEnrollmentState || result
     });
 });
 const deleteCourse = (0, catchAsync_1.default)(async (req, res, next) => {
@@ -320,6 +366,52 @@ const recomandationCourse = async (req, res, next) => {
         });
     }
 };
+const importCourseFromZip = (0, catchAsync_1.default)(async (req, res) => {
+    const file = req.file;
+    if (!file || !file.path) {
+        throw new AppError_1.default(400, "ZIP file is required");
+    }
+    const zipUrl = file.path;
+    const zipFilename = file.originalname || "imported_course.zip";
+    const { courseName, modules } = await (0, importZipCourse_1.importZipAsCourse)(zipUrl, zipFilename);
+    // Build course structure from imported modules
+    const courseModules = modules.map((mod) => ({
+        moduleName: mod.moduleName,
+        lessons: mod.lessons.map((lesson) => ({
+            lessonName: lesson.lessonName,
+            contentUrl: lesson.contentUrl,
+            duration: lesson.duration,
+            article: "",
+            isCompleted: false,
+            unzeepFile: [],
+        })),
+    }));
+    const course = await course_model_1.Course.create({
+        title: courseName,
+        description: `Imported course from ${zipFilename}`,
+        thumbnail: "",
+        category: "Imported",
+        prices: 0,
+        courseTag: "Imported",
+        courseStatus: "Draft",
+        whatsUserLearn: [],
+        instructorName: "TBD",
+        instructorTitle: "TBD",
+        instructorDescription: "Please update instructor information.",
+        instructorProfile: "",
+        modules: courseModules,
+    });
+    await recent_activity_model_1.RecentActivity.create({
+        title: "ZIP Course Import",
+        description: `"${courseName}" imported from ${zipFilename} — ${courseModules.length} modules, ${courseModules.reduce((s, m) => s + m.lessons.length, 0)} lessons`,
+    });
+    (0, sendResponse_1.sendResponse)(res, {
+        success: true,
+        statusCode: 201,
+        message: `Course "${courseName}" imported successfully with ${courseModules.length} modules`,
+        data: course,
+    });
+});
 exports.courseController = {
     createCourse,
     getCourseWithProgress,
@@ -327,6 +419,7 @@ exports.courseController = {
     updateCourseInformation,
     getSingleCourse,
     deleteCourse,
-    recomandationCourse
+    recomandationCourse,
+    importCourseFromZip,
 };
 //# sourceMappingURL=course.controller.js.map

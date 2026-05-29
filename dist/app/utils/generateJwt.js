@@ -10,7 +10,8 @@ const generateJwt = async (data) => {
     const payload = {
         userId: data?._id,
         email: data.email,
-        role: data.role
+        role: data.role,
+        employeeStatus: data.employeeStatus,
     };
     const accessToken = jsonwebtoken_1.default.sign(payload, env_1.envVers.ACCESS_SECRATE, { expiresIn: "30d" });
     const refreshToken = jsonwebtoken_1.default.sign(payload, env_1.envVers.REFRESH_SECRATE, { expiresIn: "90d" });

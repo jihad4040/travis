@@ -56,6 +56,7 @@ UserRouter.get("/microsoft/callback", (req, res, next) => {
 UserRouter.post("/signIn", user_controller_1.UserController.SingIn);
 UserRouter.post("/signUp", user_controller_1.UserController.SignUp);
 UserRouter.post("/createEmployee", (0, protect_1.checkAuths)(user_interface_1.IRole.ADMIN), user_controller_1.UserController.createEmployee);
+UserRouter.patch("/employee/:employeeId/status", (0, protect_1.checkAuths)(user_interface_1.IRole.ADMIN), user_controller_1.UserController.updateEmployeeStatus);
 UserRouter.post("/refreshToken", user_controller_1.UserController.getAccessTokenUseRefreshToken);
 UserRouter.get("/get/allUser", user_controller_1.UserController.getAllUser);
 UserRouter.get("/getAllEmployee", (0, protect_1.checkAuths)(user_interface_1.IRole.ADMIN), user_controller_1.UserController.getAllEmployee);

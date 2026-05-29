@@ -3,13 +3,15 @@ export declare enum IPaymentStauts {
     FREE = "FREE",
     PAID = "PAID",
     CANCEL = "CANCEL",
-    UNPAID = "UNPAID"
+    UNPAID = "UNPAID",
+    PENDING = "PENDING"
 }
 export interface IEnroll {
     userId: Types.ObjectId;
     courseId: Types.ObjectId;
-    courseName: String;
-    amount: Number;
+    courseName: string;
+    amount: number;
     paymentStatus: IPaymentStauts;
+    stripeSessionId?: string;
 }
 //# sourceMappingURL=enroll.interface.d.ts.map

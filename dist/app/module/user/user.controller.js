@@ -226,13 +226,30 @@ const createEmployee = (0, catchAsync_1.default)(async (req, res, next) => {
             name: result.fullName,
             email: result.email,
             password: req.body.password,
-            loginUrl: "https://travisjerovetz-frontend.vercel.app"
+            loginUrl: process.env.FRONTEND_URL || "https://learning.awcompaniesinc.com"
         }
     });
     (0, sendResponse_1.sendResponse)(res, {
         success: true,
         statusCode: 200,
         message: "Employee Creation success",
+        data: result
+    });
+});
+const updateEmployeeStatus = (0, catchAsync_1.default)(async (req, res) => {
+    const { employeeId } = req.params;
+    const { employeeStatus } = req.body;
+    if (!employeeId) {
+        throw new AppError_1.default(400, "employeeId is required");
+    }
+    const result = await user_model_1.User.findByIdAndUpdate(employeeId, { $set: { employeeStatus: employeeStatus } }, { new: true, runValidators: true });
+    if (!result) {
+        throw new AppError_1.default(404, "Employee not found");
+    }
+    (0, sendResponse_1.sendResponse)(res, {
+        success: true,
+        statusCode: 200,
+        message: "Employee status updated successfully",
         data: result
     });
 });
@@ -246,6 +263,7 @@ exports.UserController = {
     deleteUser,
     changePassword,
     getAllEmployee,
-    createEmployee
+    createEmployee,
+    updateEmployeeStatus
 };
 //# sourceMappingURL=user.controller.js.map

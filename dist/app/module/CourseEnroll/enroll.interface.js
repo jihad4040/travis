@@ -7,6 +7,7 @@ var IPaymentStauts;
     IPaymentStauts["PAID"] = "PAID";
     IPaymentStauts["CANCEL"] = "CANCEL";
     IPaymentStauts["UNPAID"] = "UNPAID";
+    IPaymentStauts["PENDING"] = "PENDING";
 })(IPaymentStauts || (exports.IPaymentStauts = IPaymentStauts = {}));
 ;
 //# sourceMappingURL=enroll.interface.js.map

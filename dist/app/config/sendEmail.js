@@ -9,11 +9,14 @@ const path_1 = __importDefault(require("path"));
 const ejs_1 = __importDefault(require("ejs"));
 const AppError_1 = __importDefault(require("../utils/AppError"));
 const env_1 = require("./env");
+const smtpPort = Number(env_1.envVers.EMAIL_SENDER.SMTP_PORT);
 const transport = nodemailer_1.default.createTransport({
-    service: "gmail", // Gmail হলে host/port auto set হবে
+    host: env_1.envVers.EMAIL_SENDER.SMTP_HOST,
+    port: smtpPort,
+    secure: smtpPort === 465,
     auth: {
         user: env_1.envVers.EMAIL_SENDER.SMTP_USER,
-        pass: env_1.envVers.EMAIL_SENDER.SMTP_PASS, // Gmail App Password দিতে হবে
+        pass: env_1.envVers.EMAIL_SENDER.SMTP_PASS,
     },
 });
 const sendEmail = async ({ to, subject, templateName, templateData, attachments, }) => {
@@ -21,7 +24,7 @@ const sendEmail = async ({ to, subject, templateName, templateData, attachments,
         const templatePath = path_1.default.resolve(__dirname, "templates", `${templateName}.ejs`);
         const html = await ejs_1.default.renderFile(templatePath, templateData);
         const info = await transport.sendMail({
-            from: env_1.envVers.EMAIL_SENDER.SMTP_USER,
+            from: env_1.envVers.EMAIL_SENDER.SMTP_FROM,
             to,
             subject,
             html,
@@ -34,7 +37,11 @@ const sendEmail = async ({ to, subject, templateName, templateData, attachments,
         console.log(`/21131/ Email sent to ${to} : ${info.messageId}`);
     }
     catch (error) {
-        console.error("Email Error:", error); // আসল error দেখাবে
+        if (error?.code === "EAUTH" || error?.responseCode === 535) {
+            console.error(`Email auth failed for ${env_1.envVers.EMAIL_SENDER.SMTP_USER}. Check SMTP_USER and SMTP_PASS/app password.`);
+            throw new AppError_1.default(400, "Email authentication failed.");
+        }
+        console.error("Email Error:", error);
         throw new AppError_1.default(400, "Email send failed.");
     }
 };

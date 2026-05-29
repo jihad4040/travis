@@ -46,6 +46,11 @@ const userSchema = new mongoose_1.Schema({
         enum: user_interface_1.IRole,
         default: user_interface_1.IRole.USER,
     },
+    employeeStatus: {
+        type: String,
+        enum: user_interface_1.EmployeeStatus,
+        default: user_interface_1.EmployeeStatus.VIEWER,
+    },
     earnedBadges: {
         type: [EarnedBadgeSchema],
         default: []
@@ -57,7 +62,8 @@ const userSchema = new mongoose_1.Schema({
     enrollCourse: [
         {
             courseId: {
-                type: String
+                type: mongoose_1.Schema.Types.ObjectId,
+                ref: "Course"
             },
             date: {
                 type: Date,

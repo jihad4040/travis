@@ -52,6 +52,7 @@ const createEmployee = async (data) => {
         provider: "CREADIENTIAL",
         phone: data.phone,
         role: user_interface_1.IRole.EMPLOYEE,
+        employeeStatus: user_interface_1.EmployeeStatus.VIEWER,
     });
     // remove password
     const { password, ...rest } = newUser.toObject();
@@ -117,11 +118,22 @@ const getAllEmployee = async (query) => {
         data: result,
     };
 };
+const updateEmployeeStatus = async (employeeId, employeeStatus) => {
+    if (!Object.values(user_interface_1.EmployeeStatus).includes(employeeStatus)) {
+        throw new AppError_1.default(400, "Invalid employee status");
+    }
+    const employee = await user_model_1.User.findOneAndUpdate({ _id: employeeId, role: user_interface_1.IRole.EMPLOYEE }, { $set: { employeeStatus } }, { new: true, runValidators: true }).select("-password");
+    if (!employee) {
+        throw new AppError_1.default(404, "Employee not found");
+    }
+    return employee;
+};
 exports.UserServices = {
     signUp,
     signIn,
     getAllUser,
     getAllEmployee,
     createEmployee,
+    updateEmployeeStatus,
 };
 //# sourceMappingURL=user.services.js.map
