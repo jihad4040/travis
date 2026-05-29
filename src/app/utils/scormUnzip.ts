@@ -67,6 +67,8 @@ export const processScormZip = async (zipUrl: string) => {
                 resource_type: resType,
                 folder: "assets/scorm_unzipped",
                 public_id: `${Date.now()}-${name.replace(/[^a-z0-9.]/gi, "_")}`,
+                // request Cloudinary to perform heavy video processing asynchronously
+                ...(resType === "video" ? { eager_async: true } : {}),
               },
               (error, result) => {
                 if (error) reject(error);

@@ -63,6 +63,18 @@ const storage = new CloudinaryStorage({
       folder = "assets/images";
     }
 
+    // For large video/audio uploads Cloudinary may refuse synchronous processing.
+    // Use `eager_async: true` to ask Cloudinary to process heavy transformations asynchronously.
+    if (resourceType === "video") {
+      return {
+        folder: folder,
+        public_id: uniqueId,
+        resource_type: resourceType,
+        format: fileExtension,
+        eager_async: true,
+      };
+    }
+
     return {
       folder: folder,
       public_id: uniqueId,
