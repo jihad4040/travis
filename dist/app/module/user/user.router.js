@@ -9,10 +9,15 @@ const protect_1 = require("../../middleware/protect");
 const multer_config_1 = require("../../config/multer.config");
 const user_interface_1 = require("./user.interface");
 const passport_1 = __importDefault(require("passport"));
-const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
-const env_1 = require("../../config/env");
+const generateJwt_1 = require("../../utils/generateJwt");
 const UserRouter = (0, express_1.Router)();
-UserRouter.get("/microsoft", passport_1.default.authenticate("microsoft"));
+UserRouter.get("/microsoft", (req, res, next) => {
+    const { frontendUrl } = req.query;
+    const state = frontendUrl
+        ? Buffer.from(frontendUrl).toString("base64")
+        : undefined;
+    passport_1.default.authenticate("microsoft", { state })(req, res, next);
+});
 UserRouter.get("/microsoft/callback", (req, res, next) => {
     console.log(`\n=== [OAuth Diagnostic] Microsoft Callback Hit ===`);
     console.log(`Time: ${new Date().toISOString()}`);
@@ -20,7 +25,7 @@ UserRouter.get("/microsoft/callback", (req, res, next) => {
     console.log(`Code Parameter Present: ${!!req.query.code}`);
     console.log(`================================================\n`);
     next();
-}, passport_1.default.authenticate("microsoft", { session: false }), (req, res) => {
+}, passport_1.default.authenticate("microsoft", { session: false }), async (req, res) => {
     const user = req.user;
     if (!user) {
         return res.status(401).send({
@@ -28,19 +33,25 @@ UserRouter.get("/microsoft/callback", (req, res, next) => {
             message: "User not authenticated",
         });
     }
-    const token = jsonwebtoken_1.default.sign({ userId: user._id, role: user.role, email: user.email }, env_1.envVers.ACCESS_SECRATE, { expiresIn: "30d" });
-    // res.status(200).send({
-    //   success: true,
-    //   message: "Login success",
-    //   token
-    // });
-    // Redirect back to your React frontend with the token
+    const tokens = await (0, generateJwt_1.generateJwt)(user);
+    // Decode the frontendUrl from state query parameter if present
+    const state = req.query.state;
     let frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-    const host = req.headers.host || "";
-    if ((host.includes("localhost") || host.includes("127.0.0.1")) && frontendUrl.includes("learning.awcompaniesinc.com")) {
-        frontendUrl = "https://learning.awcompaniesinc.com"; // Override to local frontend for development
+    if (state) {
+        try {
+            frontendUrl = Buffer.from(state, "base64").toString("utf-8");
+        }
+        catch (err) {
+            console.error("Failed to decode state:", err);
+        }
     }
-    res.redirect(`${frontendUrl}/oauth-success?token=${token}`);
+    else {
+        const host = req.headers.host || "";
+        if ((host.includes("localhost") || host.includes("127.0.0.1")) && frontendUrl.includes("learning.awcompaniesinc.com")) {
+            frontendUrl = "https://learning.awcompaniesinc.com";
+        }
+    }
+    res.redirect(`${frontendUrl}/oauth-success?token=${tokens.accessToken}&refreshToken=${tokens.refreshToken}`);
 });
 UserRouter.post("/signIn", user_controller_1.UserController.SingIn);
 UserRouter.post("/signUp", user_controller_1.UserController.SignUp);

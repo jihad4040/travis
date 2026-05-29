@@ -9,7 +9,7 @@
     "build:watch": "tsc --watch",
     "templates:watch": "node scripts/watch-templates.js --watch",
     "start": "node ./dist/server.js",
-    "pm2:start": "pm2 start ./dist/server.js --name travis-backend",
+    "pm2:start": "npm run build && pm2 start ./dist/server.js --name travis-backend",
     "pm2:stop": "pm2 stop travis-backend",
     "pm2:delete": "pm2 delete travis-backend",
     "pm2:watch": "concurrently -k \"npm:build:watch\" \"npm:templates:watch\" \"pm2 start ecosystem.config.cjs\""
