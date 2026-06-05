@@ -6,7 +6,7 @@ import { sendResponse } from "../../utils/sendResponse";
 import { ILesson, IModule } from "../course/course.interface";
 import { Course } from "../course/course.model";
 import { Types } from "mongoose";
-import { processScormZip } from "../../utils/scormUnzip";
+import { processScormZip, processScormPackage } from "../../utils/scormUnzip";
 
 // const createMilestone = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
 
@@ -179,22 +179,34 @@ const createMilestone = catchAsync(
 
       // Verify SCORM URL
       let unzeepFile: any = [];
+      let isScorm = false;
+      let scormLaunchUrl = "";
+
       const isZip = uploadedFile?.originalname.toLowerCase().endsWith(".zip") || detectedType === "scorm";
 
       if (isZip) {
-        console.log("📦 ZIP/SCORM file detected, processing...");
-        unzeepFile = await processScormZip(contentUrl);
+        if (detectedType === "scorm") {
+          console.log("📦 SCORM file detected, extracting properly...");
+          isScorm = true;
+          const destinationFolder = Date.now().toString() + "_" + Math.round(Math.random() * 1E9);
+          scormLaunchUrl = await processScormPackage(contentUrl, destinationFolder);
+        } else {
+          console.log("📦 ZIP file detected, processing...");
+          unzeepFile = await processScormZip(contentUrl);
+        }
       }
 
       // Create lesson
       const newLesson: any = {
         lessonName,
-        contentType: contentTypeMap[detectedType],
+        contentType: contentTypeMap[detectedType!],
         contentUrl,
         unzeepFile,
         article: article || "",
         duration: 0,
         isCompleted: false,
+        isScorm,
+        scormLaunchUrl
       };
 
       console.log("🔍 Finding course with ID:", courseId);

@@ -12,9 +12,10 @@ import fs from "fs";
 import path from "path";
 import axios from "axios";
 import AdmZip from "adm-zip";
-import { storageProvider } from "../storage/index";
+import { storageProvider, UPLOAD_DIR } from "../storage/index";
 import type { StorageCategory } from "../storage/storage.interface";
 import { Readable } from "stream";
+import { XMLParser } from "fast-xml-parser";
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -117,3 +118,79 @@ export const processScormZip = async (source: string): Promise<UnzippedFile[]> =
 
   return results;
 };
+
+/**
+ * Extract a SCORM ZIP archive preserving its folder structure
+ * and parse imsmanifest.xml to find the launch file.
+ *
+ * @param source Disk path OR http(s) URL of the ZIP file.
+ * @param destinationFolder Unique folder name to extract into (e.g., lessonId)
+ * @returns The launch URL for the frontend iframe
+ */
+export const processScormPackage = async (
+  source: string,
+  destinationFolder: string
+): Promise<string> => {
+  // 1. Load the ZIP buffer
+  let buffer: Buffer;
+  if (source.startsWith("http://") || source.startsWith("https://")) {
+    buffer = await fetchZip(source);
+  } else {
+    buffer = readZipFromDisk(source);
+  }
+
+  // 2. Define extraction path
+  const extractPath = path.join(UPLOAD_DIR, "scorm", destinationFolder);
+  
+  // 3. Extract all preserving structure
+  const zip = new AdmZip(buffer);
+  zip.extractAllTo(extractPath, true);
+
+  // 4. Parse imsmanifest.xml
+  let manifestPath = path.join(extractPath, "imsmanifest.xml");
+  let relativeBase = "";
+
+  if (!fs.existsSync(manifestPath)) {
+    // If not at root, search recursively (in case they zipped the outer folder instead of contents)
+    const allFiles = fs.readdirSync(extractPath, { recursive: true }) as string[];
+    // Fix for cross-platform path separators
+    const foundManifest = allFiles.find(f => f.endsWith("imsmanifest.xml") || f.endsWith("imsmanifest.xml".replace(/\//g, '\\')));
+    
+    if (!foundManifest) {
+      throw new Error("imsmanifest.xml not found anywhere in the SCORM package. Please ensure it is a valid SCORM ZIP.");
+    }
+    
+    manifestPath = path.join(extractPath, foundManifest);
+    relativeBase = path.dirname(foundManifest);
+    if (relativeBase === ".") relativeBase = "";
+  }
+
+  const manifestXml = fs.readFileSync(manifestPath, "utf-8");
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
+  const parsed = parser.parse(manifestXml);
+
+  let launchFile = "";
+
+  // SCORM manifest structure: manifest -> resources -> resource
+  const resources = parsed?.manifest?.resources?.resource;
+  if (Array.isArray(resources)) {
+    // Find the first resource that has an href (usually the main entry point)
+    const entryResource = resources.find((r: any) => r["@_href"]);
+    launchFile = entryResource ? entryResource["@_href"] : "index_lms.html";
+  } else if (resources && resources["@_href"]) {
+    launchFile = resources["@_href"];
+  } else {
+    // Fallback if we can't reliably parse it
+    launchFile = "index_lms.html"; 
+  }
+
+  if (relativeBase) {
+    // Ensure URL has forward slashes
+    relativeBase = relativeBase.replace(/\\/g, "/");
+    launchFile = `${relativeBase}/${launchFile}`;
+  }
+
+  // Return the public URL path
+  return `/uploads/scorm/${destinationFolder}/${launchFile}`;
+};
+

@@ -6,7 +6,8 @@ import { ILesson } from "../course/course.interface";
 import { Course } from "../course/course.model";
 import { ILissonContentType } from "./courseLesson.interface";
 import { Types } from "mongoose";
-import { processScormZip } from "../../utils/scormUnzip";
+import { processScormZip, processScormPackage } from "../../utils/scormUnzip";
+import { ScormProgress } from "./scormProgress.model";
 
 const createLesson = catchAsync(async (req: Request, res: Response) => {
   const files = req.files as { [fieldname: string]: Express.Multer.File[] };
@@ -47,11 +48,20 @@ const createLesson = catchAsync(async (req: Request, res: Response) => {
   }
 
   let unzeepFile: any = [];
+  let isScorm = false;
+  let scormLaunchUrl = "";
+
   const file = files?.[detectedType!]?.[0];
   const isZip = file?.originalname.toLowerCase().endsWith(".zip") || detectedType === "scorm";
 
   if (isZip) {
-    unzeepFile = await processScormZip(contentUrl);
+    if (detectedType === "scorm") {
+      isScorm = true;
+      const destinationFolder = Date.now().toString() + "_" + Math.round(Math.random() * 1E9);
+      scormLaunchUrl = await processScormPackage(contentUrl, destinationFolder);
+    } else {
+      unzeepFile = await processScormZip(contentUrl);
+    }
   }
 
   const newLesson: ILesson = {
@@ -61,6 +71,8 @@ const createLesson = catchAsync(async (req: Request, res: Response) => {
     article,
     duration,
     isCompleted: false,
+    isScorm,
+    scormLaunchUrl,
   };
 
   const course = await Course.findById(courseId);
@@ -222,9 +234,20 @@ const updateLessonContentVideo = async (req: Request, res: Response) => {
     const contentUrl = (file as any).path; // 👈 Cloudinary URL
 
     let unzeepFile: any[] = [];
+    let isScorm = false;
+    let scormLaunchUrl = "";
+
     const fileExtension = file.originalname.split(".").pop()?.toLowerCase();
-    if (fileExtension === "zip") {
-      unzeepFile = await processScormZip(contentUrl);
+    const isScormField = files.scorm?.[0] !== undefined;
+
+    if (fileExtension === "zip" || isScormField) {
+      if (isScormField) {
+        isScorm = true;
+        const destinationFolder = Date.now().toString() + "_" + Math.round(Math.random() * 1E9);
+        scormLaunchUrl = await processScormPackage(contentUrl, destinationFolder);
+      } else {
+        unzeepFile = await processScormZip(contentUrl);
+      }
     }
 
     const updateQuery: any = {
@@ -235,6 +258,11 @@ const updateLessonContentVideo = async (req: Request, res: Response) => {
 
     if (unzeepFile.length > 0) {
       updateQuery.$set["modules.$[m].lessons.$[l].unzeepFile"] = unzeepFile;
+    }
+
+    if (isScorm) {
+      updateQuery.$set["modules.$[m].lessons.$[l].isScorm"] = true;
+      updateQuery.$set["modules.$[m].lessons.$[l].scormLaunchUrl"] = scormLaunchUrl;
     }
 
     const updatedCourse = await Course.findOneAndUpdate(
@@ -270,9 +298,64 @@ const updateLessonContentVideo = async (req: Request, res: Response) => {
   }
 };
 
+const saveScormProgress = catchAsync(async (req: Request, res: Response) => {
+  const { courseId, moduleId, lessonId } = req.params;
+  const userId = req.authUser?.userId;
+
+  if (!userId || !courseId || !moduleId || !lessonId) {
+    throw new AppError(400, "Missing required parameters");
+  }
+
+  const { score, status, lessonLocation, suspendData, sessionTime, totalTime } = req.body;
+
+  const progress = await ScormProgress.findOneAndUpdate(
+    { userId, lessonId },
+    {
+      courseId,
+      moduleId,
+      $set: {
+        ...(score !== undefined && { score }),
+        ...(status && { status }),
+        ...(lessonLocation && { lessonLocation }),
+        ...(suspendData && { suspendData }),
+        ...(sessionTime && { sessionTime }),
+        ...(totalTime && { totalTime }),
+      },
+    },
+    { new: true, upsert: true }
+  );
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "SCORM progress saved successfully",
+    data: progress,
+  });
+});
+
+const getScormProgress = catchAsync(async (req: Request, res: Response) => {
+  const { lessonId } = req.params;
+  const userId = req.authUser?.userId;
+
+  if (!userId || !lessonId) {
+    throw new AppError(400, "Missing required parameters");
+  }
+
+  const progress = await ScormProgress.findOne({ userId, lessonId });
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "SCORM progress fetched successfully",
+    data: progress || {}, // Return empty object if no progress exists yet
+  });
+});
+
 export const LessionController = {
   createLesson,
   updateLessonContent,
   deleteLesson,
   updateLessonContentVideo,
+  saveScormProgress,
+  getScormProgress,
 };

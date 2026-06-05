@@ -34,6 +34,7 @@
     "ejs": "^3.1.10",
     "express": "^5.2.1",
     "express-session": "^1.18.2",
+    "fast-xml-parser": "^5.8.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.23.0",
     "multer": "^2.0.2",
@@ -54,6 +55,8 @@
     "@types/passport": "^1.0.17",
     "@types/passport-azure-ad": "^4.3.6",
     "@types/passport-microsoft": "^2.1.1",
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
   }
 }

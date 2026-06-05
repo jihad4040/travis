@@ -39,6 +39,8 @@ export interface ILesson {
   article?: string;
   duration?: number;
   isCompleted?: boolean;
+  isScorm?: boolean;
+  scormLaunchUrl?: string;
 }
 
 // Module Interface

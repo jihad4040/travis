@@ -9,6 +9,8 @@ const LessonSchema: Schema<ILesson> = new Schema(
     article: { type: String, trim: true },
     duration: { type: Number, default: 0 },
     isCompleted: { type: Boolean, default: false },
+    isScorm: { type: Boolean, default: false },
+    scormLaunchUrl: { type: String, trim: true },
   },
   { _id: true }
 );

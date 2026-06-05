@@ -28,4 +28,8 @@ LessionRouter.patch("/:courseId/:moduleId/:lessonId/content", checkAdminOrMentor
     { name: 'image', maxCount: 1 },  // চিত্র ফাইলের জন্য
 ]), LessionController.updateLessonContentVideo);
 
+// SCORM Progress Tracking Routes
+LessionRouter.post("/:courseId/:moduleId/:lessonId/scorm-progress", checkAuths(), LessionController.saveScormProgress);
+LessionRouter.get("/:lessonId/scorm-progress", checkAuths(), LessionController.getScormProgress);
+
 export default LessionRouter;
